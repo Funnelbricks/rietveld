@@ -391,6 +391,9 @@ def page(slug, css, ver):
     has3d = "data-3d" in body
     imap = json.dumps({"imports": {"three": f"{P}js/vendor/three.module.min.js", "three/addons/loaders/RGBELoader.js": f"{P}js/vendor/RGBELoader.js",
                                    "three/addons/geometries/RoundedBoxGeometry.js": f"{P}js/vendor/RoundedBoxGeometry.js", "three/addons/utils/BufferGeometryUtils.js": f"{P}js/vendor/BufferGeometryUtils.js"}})
+    # fetch the 3D files side by side instead of one after the other
+    mods = [f"stage.js?v={ver}", re.search(r"models\.js\?v=\w+", (ROOT / "js" / "stage.js").read_text(encoding="utf-8"))[0]] + ["vendor/" + f for f in ("three.module.min.js", "RGBELoader.js", "RoundedBoxGeometry.js", "BufferGeometryUtils.js")]
+    preload = "".join(f'<link rel="modulepreload" href="{P}js/{m}" fetchpriority="low">' for m in mods) + f'<link rel="preload" href="{P}js/studio.hdr" as="fetch" crossorigin fetchpriority="low">'
     closing = "" if slug in ("contact", "privacy", "404") else f'<div class="fcta"><h2>Bel, mail of kom langs op de Beeklaan</h2><div class="btns">{CALL("white")}{btn("Route en adres", url("contact"), "glass")}</div></div>'
     return f"""<!doctype html>
 <html lang="nl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="only light">
@@ -398,7 +401,7 @@ def page(slug, css, ver):
 <meta property="og:type" content="website"><meta property="og:locale" content="nl_NL"><meta property="og:site_name" content="{esc(NAME)}"><meta property="og:title" content="{esc(title)}"><meta property="og:description" content="{esc(desc)}"><meta property="og:url" content="{absu(slug)}"><meta property="og:image" content="{BASE}img/og.jpg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="{P}img/icon-32.png" sizes="32x32"><link rel="icon" href="{P}img/icon-192.png" sizes="192x192"><link rel="apple-touch-icon" href="{P}img/icon-180.png"><meta name="theme-color" content="#e9ecef">
 <link rel="preload" href="{P}fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
-<script>document.documentElement.classList.add('js')</script><style>{css}</style>{f'<script type="importmap">{imap}</script>' if has3d else ""}
+<script>document.documentElement.classList.add('js')</script><style>{css}</style>{f'<script type="importmap">{imap}</script>{preload}' if has3d else ""}
 <script type="application/ld+json">{ld(slug, title, desc, faqs, service)}</script></head>
 <body class="p-{slug or "home"}"><a class="skip" href="#inhoud">Naar de inhoud</a>
 <header class="nav">{LOGO}<nav aria-label="Hoofdmenu">{links}{a("contact", "Contact")}</nav><a class="btn navcta" href="{tel(TEL)}">{icon("phone")}<span>{TEL}</span></a>

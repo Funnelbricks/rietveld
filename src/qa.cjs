@@ -9,7 +9,7 @@ const ok = (c, m) => { if (!c) { fails++; console.log('FAIL', m); } };
   for (const [tag, w, h] of [['d', 1440, 900], ['m', 390, 844]]) for (const pg of pages) {
     const p = await b.newPage(), id = `${tag} /${pg}`; await p.setViewport({ width: w, height: h, isMobile: tag === 'm', hasTouch: tag === 'm' });
     p.on('pageerror', e => ok(0, id + ' js ' + e.message)); p.on('response', r => r.status() >= 400 && ok(0, `${id} ${r.status()} ${r.url()}`)); p.on('console', m => m.type() === 'error' && ok(0, `${id} console ${m.text().slice(0, 200)}`));
-    await p.goto(base + pg); await sleep(1500);
+    await p.goto(base + pg); await p.waitForFunction(() => !document.querySelector('[data-3d]') || document.querySelector('.s3d.live'), { timeout: 15000 }).catch(() => {}); await sleep(1500);
     const n = await p.evaluate(async () => { document.documentElement.style.scrollBehavior = 'auto'; for (let y = 0; y < document.body.scrollHeight; y += 500) { scrollTo(0, y); await new Promise(r => setTimeout(r, 90)); }
       return { sw: document.documentElement.scrollWidth, iw: innerWidth, H: document.body.scrollHeight, broken: [...document.images].filter(i => i.complete && !i.naturalWidth).map(i => i.src), stages: document.querySelectorAll('[data-3d]').length, live: document.querySelectorAll('.s3d.live').length,
         cut: [...document.querySelectorAll('h1,h2,h3,p,a,button,dd,td,th')].filter(e => { const r = e.getBoundingClientRect(); return r.width && !e.closest('.giant,.rail,.skip,.fbot,.sp:not(.on)') && !e.matches('.giant') && (r.right > innerWidth + 1 || r.left < -1 || /^H\d$/.test(e.tagName) && e.scrollWidth > e.clientWidth + 2); }).map(e => e.tagName + ':' + e.textContent.slice(0, 40)),
