@@ -1,8 +1,8 @@
-// Renders the static fallbacks of the 3D models. Serve the project root on :8123 first, then: node src/render.mjs <out dir> [jobs.json]
+// Renders the static fallbacks of the 3D models. Serve the project root on :8123 first, then: node src/render.mjs <out dir>
 import { createRequire } from 'node:module';
-import { writeFileSync, mkdirSync, readFileSync } from 'node:fs';
+import { writeFileSync, mkdirSync } from 'node:fs';
 const pp = createRequire('C:/Claude Code/snoo-instant/package.json')('puppeteer-core');
-const out = process.argv[2], names = ['alt12', 'bsg48', 'alt24', 'starter', 'compressor', 'battery'];
+const out = process.argv[2], jobs = [{ f: 'alt12-open', m: 'alt12', u: 1, w: 1800, h: 1000 }];
 const jobs = process.argv[3] ? JSON.parse(readFileSync(process.argv[3])) : [
   ...names.map(m => ({ f: m, m, w: 1000, h: 1000 })),
   ...names.map(m => ({ f: m + '-b', m, mode: 'breath', w: 1000, h: 1000 })),

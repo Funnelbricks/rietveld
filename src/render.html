@@ -4,6 +4,6 @@
 <script type="module">
 import { Stage, ready } from '/js/stage.js';
 await ready;
-// shot({m, mode, u, w, h}) -> png data url with alpha, drawn by the same code as the live site
-window.shot = o => { const el = document.createElement('div'); el.dataset['3d'] = o.m; el.dataset.mode = o.mode || 'turn'; Object.assign(el.dataset, o.data || {}); el.style.cssText = `width:${o.w}px;height:${o.h}px`; document.getElementById('s').replaceChildren(el); const s = new Stage(el); s.draw(o.u || 0); return s.cv.toDataURL('image/png'); };
+// shot({m, u, w, h}) -> png data url with alpha, drawn by the same code as the live site
+window.shot = o => { const el = document.createElement('div'); el.dataset['3d'] = o.m; el.style.cssText = `width:${o.w}px;height:${o.h}px`; document.getElementById('s').replaceChildren(el); const s = new Stage(el); s.draw(o.u || 0); return s.cv.toDataURL('image/png'); };
 </script>

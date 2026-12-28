@@ -22,23 +22,13 @@ ROUTE = "https://www.google.com/maps/dir/?api=1&destination=Beeklaan+374%2C+2562
 YEAR = 2026
 tel = lambda t: "tel:+31" + t.replace(" ", "")[1:]
 
-NAV = [("dynamos", "Dynamo's"), ("startmotoren", "Startmotoren"), ("revisie", "Revisie"), ("storing-zoeken", "Storing zoeken"), ("accus", "Accu's"), ("auto-airco", "Auto-airco")]
-MORE = [("nieuwe-dynamos", "Nieuwe dynamo's"), ("vrachtwagens-en-bussen", "Vrachtwagens en bussen"), ("boten", "Boten en scheepvaart"), ("over-ons", "Over Rietveld"), ("contact", "Contact en route")]
-LABEL = dict(NAV + MORE)
+NAV = [("dynamos", "Dynamo's"), ("startmotoren", "Startmotoren"), ("revisie", "Revisie")]
+SUB = [("storing-zoeken", "Storing zoeken"), ("accus", "Accu's"), ("auto-airco", "Auto-airco"), ("vrachtwagens-en-bussen", "Vrachtwagens en bussen"), ("boten", "Boten en scheepvaart"), ("nieuwe-dynamos", "Nieuwe dynamo's")]
+MORE = [("over-ons", "Over ons"), ("contact", "Contact")]
+LABEL = dict(NAV + SUB + MORE)
+FOTOS = json.loads((ROOT / "src" / "fotos.json").read_text(encoding="utf-8"))
 
-ALT = {
-    "alt12": "3D-model van een moderne 12 volt dynamo met koperen hairpin-wikkeling en vrijlooppoelie",
-    "bsg48": "3D-model van een 48 volt startgenerator met vloeistofkoeling en ingebouwde omvormer",
-    "alt24": "3D-model van een 24 volt dynamo voor vrachtwagens en bussen",
-    "starter": "3D-model van een startmotor met startrelais en rondsel",
-    "compressor": "3D-model van een aircocompressor voor de auto",
-    "battery": "3D-model van een startaccu",
-    "alt12-open": "Een dynamo uit elkaar: poelie, lagerschild, rotor, stator, gelijkrichter en spanningsregelaar naast elkaar",
-    "starter-open": "Een startmotor uit elkaar: neus met rondsel, startrelais, anker, koolborstels en huis naast elkaar",
-    "auto": "Zilvergrijze stationwagen voor een betonnen muur", "vrachtwagen": "Witte trekker voor een betonnen muur",
-    "bus": "Witte touringcar op een betonnen plein", "motor": "Donkergrijze motorfiets op de zijstandaard",
-    "binnenvaart": "Binnenvaartschip op kalm water in de ochtendmist", "jacht": "Motorjacht aan een betonnen kade", "heftruck": "Grijze heftruck voor een bedrijfshal",
-}
+ALT = {f["name"]: f["alt"] for f in FOTOS} | {"alt12-open": "Een dynamo uit elkaar: poelie, lagerschild, rotor, stator, gelijkrichter en spanningsregelaar naast elkaar"}
 
 
 # ---------------------------------------------------------------- helpers
@@ -61,17 +51,12 @@ def icon(n):
 
 def img(name, sizes="(max-width:760px) 100vw, 50vw", eager=False, alt=None, cls=""):
     w, h = size(name)
-    small = next((s for s in (500, 700, 900) if (ROOT / "img" / f"{name}-{s}.webp").exists()), None)
+    small = next((s for s in (700, 900) if (ROOT / "img" / f"{name}-{s}.webp").exists()), None)
     sw = small and size(f"{name}-{small}")[0]
     ss = f' srcset="{P}img/{name}-{small}.webp {sw}w, {P}img/{name}.webp {w}w" sizes="{sizes}"' if small else ""
-    a = esc(ALT.get(name.removesuffix("-b"), "") if alt is None else alt)
+    a = esc(ALT.get(name, "") if alt is None else alt)
     c = f' class="{cls}"' if cls else ""
     return f'<img src="{P}img/{name}.webp"{ss} width="{w}" height="{h}" alt="{a}"{c} {"fetchpriority=high" if eager else "loading=lazy"} decoding="async">'
-
-
-def stage(model, mode="turn", eager=False, cls="", extra="", still=None, sizes="(max-width:760px) 100vw, 50vw"):
-    """Live 3D stage. The rendered image underneath is what search engines, old devices and reduced motion get."""
-    return f'<div class="s3d {cls}" data-3d="{model}" data-mode="{mode}" {extra}>{img(still or (model + "-b" if mode == "breath" else model), sizes, eager)}</div>'
 
 
 def btn(label, href, cls="", ic=""):
@@ -83,73 +68,53 @@ CALL = lambda cls="": btn(f"Bel {TEL}", tel(TEL), cls, "phone")
 
 
 def faqsec(items, h="Veelgestelde vragen"):
-    d = "".join(f"<details><summary>{q}{icon('plus')}</summary><p>{a}</p></details>" for q, a in items)
-    return f'<section class="sec grey faqs"><h2 class="rv">{h}</h2><div class="faq">{d}</div></section>'
+    d = "".join(f"<details><summary>{q}{icon('caret-down')}</summary><p>{a}</p></details>" for q, a in items)
+    return f'<section class="sec grey faqs"><h2>{h}</h2><div class="faq">{d}</div></section>'
 
 
 def crumb(slug):
     return f'<nav class="crumb" aria-label="Kruimelpad"><a href="{P}">Home</a> / <span aria-current="page">{LABEL[slug]}</span></nav>'
 
 
-def phead(slug, word, h1, lede, vis, second=None):
-    b = CALL() + (btn(second[0], url(second[1]) if "#" not in second[1] else second[1], "line") if second else "")
-    return f"""<section class="phead"><p class="giant" aria-hidden="true">{word}</p><div class="pvis">{vis}</div>
-<div class="ptxt">{crumb(slug)}<h1>{h1}</h1><p class="lede">{lede}</p><div class="btns">{b}</div></div></section>"""
+def phead(slug, h1, lede, photo, second=None):
+    b = CALL() + (btn(second[0], url(second[1]), "line") if second else "")
+    return f"""<section class="phead"><div class="ptxt">{crumb(slug)}<h1>{h1}</h1><p class="lede">{lede}</p><div class="btns">{b}</div></div><div class="pvis">{img(photo, eager=True)}</div></section>"""
 
 
-def scrub(model, h, lede, steps):
+def scrub(h, lede, steps):
+    """The only 3D on the site. The rendered image underneath is what search engines, old devices and reduced motion get."""
     li = "".join(f'<li{" class=on" if i == 0 else ""}><h3>{a}</h3><p>{b}</p></li>' for i, (a, b) in enumerate(steps))
     return f"""<section class="track" data-track style="--n:{len(steps)}"><div class="pin"><div class="phd"><h2>{h}</h2><p>{lede}</p></div>
-{stage(model, "scrub", extra="data-nofloor=1 data-mx=.96", still=model + "-open", sizes="100vw")}<ol class="steps">{li}</ol></div></section>"""
+<div class="s3d" data-3d="alt12">{img("alt12-open", "100vw")}</div><ol class="steps">{li}</ol></div></section>"""
 
 
-def rows(h, items, lede=""):
-    """Symptom table: what you notice, what it often is, what we check."""
-    t = "".join(f"<tr><th scope=row>{a}</th><td>{b}</td><td>{c}</td></tr>" for a, b, c in items)
-    return f"""<section class="sec signs"><div class="hd rv"><h2>{h}</h2>{f"<p>{lede}</p>" if lede else ""}</div>
-<table><thead><tr><th scope=col>Wat u merkt</th><th scope=col>Vaak is het</th><th scope=col>Wat wij nakijken</th></tr></thead><tbody>{t}</tbody></table></section>"""
+hd = lambda h, lede="": f'<div class="hd"><h2>{h}</h2>{f"<p>{lede}</p>" if lede else ""}</div>'
 
 
-def split(vis, h, body, flip=False, cls=""):
-    return f'<section class="sec split{" flip" if flip else ""} {cls}"><div class="svis rv">{vis}</div><div class="stxt rv"><h2>{h}</h2>{body}</div></section>'
+def table(h, cols, items, lede="", cls=""):
+    t = "".join(f"<tr><th scope=row>{r[0]}</th>" + "".join(f'<td data-l="{c}">{x}</td>' for c, x in zip(cols[1:], r[1:])) + "</tr>" for r in items)
+    return f"""<section class="sec {cls}">{hd(h, lede)}<table class="tbl"><thead><tr>{"".join(f"<th scope=col>{c}</th>" for c in cols)}</tr></thead><tbody>{t}</tbody></table></section>"""
 
 
-def cards(h, items, lede=""):
-    c = "".join(f"<li class=rv><h3>{a}</h3><p>{b}</p></li>" for a, b in items)
-    return f'<section class="sec"><div class="hd rv"><h2>{h}</h2>{f"<p>{lede}</p>" if lede else ""}</div><ul class="cards n{len(items)}">{c}</ul></section>'
+rows = lambda h, items, lede="", cls="": table(h, ("Wat u merkt", "Vaak is het", "Wat wij nakijken"), items, lede, cls)
 
 
-def tiles(h, items, lede=""):
-    """Product tiles: (slug, render, title, text)."""
-    c = "".join(f'<a class="tile t-{m} rv" href="{url(s)}"><span class="tv">{img(m, "(max-width:760px) 100vw, 40vw")}</span><span class="tt"><h3>{t}</h3><span>{x}</span></span>{icon("arrow-up-right")}</a>' for s, m, t, x in items)
-    return f'<section class="sec"><div class="hd rv"><h2>{h}</h2>{f"<p>{lede}</p>" if lede else ""}</div><div class="tiles n{len(items)}">{c}</div></section>'
+def split(photo, h, body, flip=False, cls=""):
+    return f'<section class="sec split{" flip" if flip else ""} {cls}"><div class="svis">{img(photo)}</div><div class="stxt"><h2>{h}</h2>{body}</div></section>'
 
 
-GEN = [
-    ("alt12", "12 VOLT", "Compacte 12 volt dynamo", "Meer stroom uit een kleiner huis. De platte koperstaven in de stator liggen strak tegen elkaar en de regelaar overlegt met de motorcomputer.",
-     [("Spanning", "12 volt"), ("Koeling", "Twee ventilatoren binnenin"), ("Aandrijving", "Multiriem met vrijlooppoelie"), ("Te vinden in", "Personenauto's en bestelwagens")]),
-    ("bsg48", "48 VOLT", "48 volt startgenerator", "Dynamo en startmotor in een. Hij start de motor via de riem, helpt mee bij het optrekken en wekt stroom op bij het afremmen.",
-     [("Spanning", "48 volt"), ("Koeling", "Lucht of koelvloeistof"), ("Aandrijving", "Riem, in twee richtingen"), ("Te vinden in", "Mild hybrides")]),
-    ("alt24", "24 VOLT", "Zware 24 volt dynamo", "Gebouwd om dag en nacht te draaien. Een lange stator, zware lagers en een grote ventilator voorop houden hem koel.",
-     [("Spanning", "24 volt"), ("Koeling", "Grote ventilator voorop"), ("Aandrijving", "Brede multiriem"), ("Te vinden in", "Vrachtwagens, bussen, schepen")]),
-]
+def cards(h, items, lede="", cls=""):
+    return f'<section class="sec {cls}">{hd(h, lede)}<ul class="cards n{len(items)}">{"".join(f"<li><h3>{a}</h3><p>{b}</p></li>" for a, b in items)}</ul></section>'
 
 
-def showcase(h, lede, link=True):
-    panes = "".join(
-        f'<div class="sp{" on" if i == 0 else ""}" data-m="{m}" data-w="{w}"{"" if i == 0 else " inert"}><h3>{t}</h3><p>{x}</p><dl>{"".join(f"<div><dt>{a}</dt><dd>{b}</dd></div>" for a, b in s)}</dl></div>'
-        for i, (m, w, t, x, s) in enumerate(GEN))
-    return f"""<section class="sec grey show" data-show aria-roledescription="carrousel" aria-label="Nieuwe dynamo's"><div class="hd mid rv"><h2>{h}</h2><p>{lede}</p></div>
-<div class="scard"><p class="giant" aria-hidden="true">{GEN[0][1]}</p>{stage("alt12", "breath", extra="data-spread=.62", still="alt12", sizes="(max-width:760px) 100vw, 60vw")}
-<button class="rb prev" aria-label="Vorige dynamo">{icon("caret-left")}</button><button class="rb next" aria-label="Volgende dynamo">{icon("caret-right")}</button>
-<div class="sps" aria-live="polite">{panes}</div></div>
-<p class="note">De 3D-modellen tonen het type dynamo, niet een specifiek merk of artikel.{f' <a href="{url("nieuwe-dynamos")}">Lees wat er veranderd is</a>' if link else ""}</p></section>"""
+def tiles(h, items, lede="", cls=""):
+    """Photo links: (slug, photo, title, text)."""
+    c = "".join(f'<a class="tile t-{m}" href="{url(s)}">{img(m, "(max-width:760px) 50vw, 25vw")}<h3>{t}</h3><span>{x}</span></a>' for s, m, t, x in items)
+    return f'<section class="sec {cls}">{hd(h, lede)}<div class="tiles n{len(items)}">{c}</div></section>'
 
 
-VEH = [("auto", "Personenwagens", "dynamos"), ("vrachtwagen", "Vrachtwagens", "vrachtwagens-en-bussen"), ("bus", "Bussen", "vrachtwagens-en-bussen"), ("motor", "Motorfietsen", "startmotoren"),
-       ("jacht", "Pleziervaart", "boten"), ("binnenvaart", "Scheepvaart", "boten"), ("heftruck", "Industrie", "revisie")]
-rail = lambda: f"""<section class="sec railsec" data-rail><div class="hd rv"><h2>Alles met een accu en een motor</h2><div class="rbs"><button class="rb" data-d="-1" aria-label="Vorige voertuigen">{icon("caret-left")}</button><button class="rb" data-d="1" aria-label="Volgende voertuigen">{icon("caret-right")}</button></div></div>
-<ul class="rail" tabindex="0" aria-label="Voertuigen">{"".join(f'<li><a href="{url(s)}">{img(n, "(max-width:760px) 70vw, 24vw")}<h3>{t}</h3></a></li>' for n, t, s in VEH)}</ul></section>"""
+dl = lambda items: "<dl>" + "".join(f"<div><dt>{a}</dt><dd>{b}</dd></div>" for a, b in items) + "</dl>"
+VEH = [("dynamos", "diagnose", "Auto's", "Personenwagens en bestelwagens"), ("vrachtwagens-en-bussen", "vrachtwagen", "Vrachtwagens en bussen", "24 volt systemen"), ("startmotoren", "motorfiets", "Motorfietsen", "Ook oudere 6 volt systemen"), ("boten", "jachthaven", "Boten en schepen", "Pleziervaart en beroepsvaart")]
 
 PLATE = f"""<form class="plate" action="{url("contact")}#formulier" method="get"><label for="kt">Uw kenteken</label><div class="pl"><span aria-hidden="true">NL</span><input id="kt" name="kenteken" maxlength="10" placeholder="XX-123-X" autocomplete="off" spellcheck="false" data-plate></div><button class="btn">Vraag een onderdeel aan</button></form>"""
 
@@ -171,17 +136,18 @@ SIGNS = [("Het acculampje brandt tijdens het rijden", "Dynamo, spanningsregelaar
          ("De startmotor draait, de motor niet", "Rondsel of vrijloop van de startmotor", "Rondsel en tandkrans"),
          ("De accu is steeds opnieuw leeg", "Dynamo, accu of sluipverbruik", "Laadsysteem en ruststroom")]
 
-HOME = f"""<section class="hero"><picture class="bg"><source media="(orientation:portrait)" srcset="{P}img/water-m.webp"><img src="{P}img/water.webp" srcset="{P}img/water-1024.webp 1024w, {P}img/water.webp 2048w" sizes="100vw" width="2048" height="1152" alt=""></picture>
-<p class="giant" aria-hidden="true">RIETVELD</p>
-<div class="hvis">{stage("alt12", "turn", True, extra='data-reflect="#spiegel" data-my=".96"', sizes="(max-width:760px) 100vw, 46vw")}<canvas id="spiegel" class="refl" aria-hidden="true"></canvas></div>
-<div class="hfoot"><h1>Dynamo's en startmotoren in Den Haag</h1><div><p>Verkoop, reparatie en revisie voor auto, vrachtwagen, motor en boot. U spreekt direct de specialist.</p><div class="btns">{CALL("white")}{btn("Route en adres", url("contact"), "glass")}</div></div></div></section>
-{tiles("Een specialist voor starten en laden", [("dynamos", "alt12", "Dynamo's", "Nieuw, gereviseerd of gerepareerd"), ("startmotoren", "starter", "Startmotoren", "Voor 6, 12 en 24 volt"), ("accus", "battery", "Accu's", "Passend bij uw voertuig"), ("auto-airco", "compressor", "Auto-airco", "Onderhoud, reparatie en onderdelen")], "Uit voorraad, en anders doen we er alles aan om het de volgende dag binnen te hebben.")}
-{scrub("alt12", "Zo zit een dynamo in elkaar", "Scroll en haal hem zelf uit elkaar.", S_ALT)}
-{showcase("De nieuwe generatie dynamo's", "Dynamo's worden kleiner, slimmer en sterker. Dit zijn de drie typen die u nu tegenkomt.")}
-{rail()}
+HOME = f"""<section class="hero"><picture><source media="(max-width:760px)" srcset="{P}img/hero-m.webp"><img src="{P}img/hero-2560.webp" srcset="{P}img/hero-1400.webp 1400w, {P}img/hero-2560.webp 2560w" sizes="100vw" width="2560" height="1709" alt="{ALT["monteur"]}" fetchpriority="high"></picture>
+<div><h1>Dynamo's en startmotoren in Den Haag</h1><p>Verkoop, reparatie en revisie voor auto, vrachtwagen, motor en boot. U spreekt direct de specialist.</p><div class="btns">{CALL()}{btn("Contact en route", url("contact"), "line")}</div></div></section>
+<ul class="facts"><li>{icon("package")}<div><b>Uitgebreide voorraad</b><span>Dynamo's en startmotoren</span></div></li><li>{icon("wrench")}<div><b>Reparatie en revisie</b><span>Ons vak vanaf de oprichting</span></div></li><li>{icon("map-pin")}<div><b>{STREET}, {CITY}</b><span>Bel even voordat u langskomt</span></div></li></ul>
+{tiles("Waar kunnen we u mee helpen?", [("dynamos", "dynamo-motor", "Dynamo's", "Nieuw, gereviseerd of gerepareerd"), ("startmotoren", "startmotor", "Startmotoren", "Voor 6, 12 en 24 volt"), ("accus", "accu-wissel", "Accu's", "Passend bij uw voertuig"), ("auto-airco", "airco", "Auto-airco", "Onderhoud, reparatie en onderdelen")])}
+{split("werkbank", "Het juiste onderdeel, meestal uit voorraad", f"<p>We hebben een uitgebreide voorraad dynamo's en startmotoren. Ligt uw onderdeel er niet, dan doen we er alles aan om het de volgende dag binnen te hebben.</p><p>Vul uw kenteken in, dan weten we waar we moeten zoeken.</p>{PLATE}", cls="grey")}
 {rows("Start hij niet, of laadt hij niet?", SIGNS, "Vier klachten die we vaak horen. Wij meten het systeem door, zodat u niet het verkeerde onderdeel vervangt.")}
-{split(stage("starter", "breath"), "Niet leverbaar komt bijna niet voor", f"<p>We hebben een uitgebreide voorraad dynamo's en startmotoren. Ligt uw onderdeel er niet, dan gaan we er direct achteraan.</p><p>Vul uw kenteken in, dan weten we waar we moeten zoeken.</p>{PLATE}")}
+{tiles("Voor elk voertuig", VEH)}
 {faqsec(F_HOME)}"""
+
+GEN = [("Compacte 12 volt dynamo", "Twee ventilatoren binnenin", "Multiriem met vrijlooppoelie", "Personenauto's en bestelwagens"),
+       ("48 volt startgenerator", "Lucht of koelvloeistof", "Riem, in twee richtingen", "Mild hybrides"),
+       ("Zware 24 volt dynamo", "Grote ventilator voorop", "Brede multiriem", "Vrachtwagens, bussen, schepen")]
 
 # ---------------------------------------------------------------- product pages
 F_DYN = [
@@ -190,11 +156,11 @@ F_DYN = [
     ("Is reviseren goedkoper dan een nieuwe dynamo?", f'Dat hangt af van het type en de schade. We zoeken altijd de voordeligste oplossing. Lees meer over <a href="{url("revisie")}">revisie</a>.'),
     ("Moet een nieuwe dynamo ingeleerd worden?", "Bij sommige moderne auto's wel. De regelaar praat daar met de motorcomputer en het type moet kloppen. Geef uw kenteken door, dan zoeken we het uit."),
 ]
-DYN = phead("dynamos", "DYNAMO", "Dynamo kopen, repareren of reviseren", "Voor personenauto's, vrachtwagens, bussen, motoren, boten en industrie. Uit onze eigen voorraad in Den Haag.", stage("alt12", "breath", True), ("Bekijk revisie", "revisie")) + f"""
-{split(img("alt12-open", "(max-width:760px) 100vw, 55vw"), "Wat doet een dynamo?", "<p>Als de motor draait, laadt de dynamo de accu en voorziet hij alles wat stroom gebruikt: verlichting, radio, ventilator en elektronica.</p><p>De multiriem laat de poelie draaien. Die beweging wordt in de dynamo omgezet in elektrische energie. Hoe harder de motor draait, hoe meer stroom er opgewekt kan worden. De spanningsregelaar zorgt dat de spanning niet te hoog wordt voor de accu.</p>", cls="wide")}
+DYN = phead("dynamos", "Dynamo kopen, repareren of reviseren", "Voor personenauto's, vrachtwagens, bussen, motoren, boten en industrie. Uit onze eigen voorraad in Den Haag.", "dynamo", ("Bekijk revisie", "revisie")) + f"""
+{split("dynamo-motor", "Wat doet een dynamo?", "<p>Als de motor draait, laadt de dynamo de accu en voorziet hij alles wat stroom gebruikt: verlichting, radio, ventilator en elektronica.</p><p>De multiriem laat de poelie draaien. Die beweging wordt in de dynamo omgezet in elektrische energie. Hoe harder de motor draait, hoe meer stroom er opgewekt kan worden. De spanningsregelaar zorgt dat de spanning niet te hoog wordt voor de accu.</p>")}
 {rows("Klachten die bij de dynamo horen", [("Acculampje brandt of knippert", "Versleten koolborstels of kapotte regelaar", "Laadspanning bij stationair en hoger toerental"), ("Gierend of ratelend geluid", "Lagers, riem of vrijlooppoelie", "Speling, riemspanning en poelie"), ("Koplampen wisselen in sterkte", "Spanningsregelaar", "Spanning met verbruikers aan"), ("Accu kookt of gaat snel stuk", "Te hoge laadspanning", "Regelaar en massaverbinding")])}
-{showcase("Welke dynamo zit er in uw voertuig?", "Van gewone auto tot mild hybride en vrachtwagen.")}
-{tiles("Ook voor uw voertuig", [("vrachtwagens-en-bussen", "alt24", "24 volt dynamo's", "Voor vrachtwagens en bussen"), ("storing-zoeken", "battery", "Storing zoeken", "Eerst meten, dan pas vervangen")])}
+{scrub("Zo zit een dynamo in elkaar", "Scroll om de onderdelen te bekijken.", S_ALT)}
+{tiles("Ook voor uw voertuig", [("vrachtwagens-en-bussen", "vrachtwagen", "24 volt dynamo's", "Voor vrachtwagens en bussen"), ("storing-zoeken", "diagnose", "Storing zoeken", "Eerst meten, dan pas vervangen")])}
 {faqsec(F_DYN)}"""
 
 F_NEW = [
@@ -203,10 +169,10 @@ F_NEW = [
     ("Mag ik zelf aan een 48 volt systeem werken?", "Laat dat aan een vakman over. Er lopen hoge stromen en het systeem moet eerst veilig worden uitgeschakeld."),
     ("Kan Rietveld helpen met een nieuw type dynamo?", f'Bel ons op <a href="{tel(TEL)}">{TEL}</a> met uw kenteken en het nummer op de dynamo. Dan kijken we wat er voor uw voertuig mogelijk is.'),
 ]
-NEW = phead("nieuwe-dynamos", "48 VOLT", "Nieuwe dynamo's: van 12 naar 48 volt", "Dynamo's zijn in korte tijd sterk veranderd. Dit moet u weten als uw auto er een nodig heeft.", stage("bsg48", "breath", True), ("Bekijk alle dynamo's", "dynamos")) + f"""
+NEW = phead("nieuwe-dynamos", "Nieuwe dynamo's: van 12 naar 48 volt", "Dynamo's zijn in korte tijd sterk veranderd. Dit moet u weten als uw auto er een nodig heeft.", "doorsnede", ("Bekijk alle dynamo's", "dynamos")) + f"""
 {cards("Vier dingen die echt anders zijn", [("Platte koperstaven", "Hairpin-wikkelingen vullen de stator beter dan rond draad. Dat geeft meer vermogen uit een kleiner huis."), ("Een poelie met vrijloop", "De poelie draait door als de motor plots vertraagt. Dat spaart de riem en maakt de motor stiller."), ("Slim laden", "De motorcomputer bepaalt wanneer er geladen wordt, bijvoorbeeld extra bij het afremmen."), ("Starten via de riem", "Bij 48 volt start de dynamo zelf de motor. De overgang bij start-stop merkt u nauwelijks.")])}
-{showcase("Drie typen naast elkaar", "Bekijk ze van alle kanten. Ze openen vanzelf, zodat u ziet wat erin zit.", False)}
-{split(stage("alt12", "breath"), "Wat betekent dit bij vervanging?", "<p>Een moderne dynamo moet niet alleen passen, maar ook met de auto kunnen communiceren. Een verkeerd type kan een storing geven terwijl er technisch niets kapot is.</p><p>Geef daarom altijd uw kenteken door, en als het lukt het nummer dat op de dynamo staat.</p>" + PLATE)}
+{table("Drie typen naast elkaar", ("Type", "Koeling", "Aandrijving", "Te vinden in"), GEN)}
+{split("diagnose", "Wat betekent dit bij vervanging?", "<p>Een moderne dynamo moet niet alleen passen, maar ook met de auto kunnen communiceren. Een verkeerd type kan een storing geven terwijl er technisch niets kapot is.</p><p>Geef daarom altijd uw kenteken door, en als het lukt het nummer dat op de dynamo staat.</p>" + PLATE)}
 {faqsec(F_NEW)}"""
 
 S_ST = [("Neus en rondsel", "Bij het starten schuift het rondsel naar voren en grijpt het in het vliegwiel van de motor."),
@@ -219,10 +185,10 @@ F_ST = [
     ("Helpt een tik met een hamer?", "Soms start de motor dan nog een keer, omdat vastzittende koolborstels loskomen. Het is geen oplossing. Laat de startmotor snel nakijken."),
     ("Heeft u ook startmotoren voor motorfietsen en boten?", "Ja. We leveren ze voor motorfietsen, pleziervaart, scheepvaart en industrie, naast auto's, vrachtwagens en bussen."),
 ]
-START = phead("startmotoren", "START", "Startmotor kapot? Wij hebben de juiste", "Verkoop, reparatie en revisie van startmotoren voor vrijwel elk voertuig met 6, 12 of 24 volt.", stage("starter", "breath", True), ("Bekijk revisie", "revisie")) + f"""
-{scrub("starter", "Een seconde werk, een enorme stroom", "Scroll en bekijk wat er gebeurt als u de sleutel omdraait.", S_ST)}
+START = phead("startmotoren", "Startmotor kapot? Wij hebben de juiste", "Verkoop, reparatie en revisie van startmotoren voor vrijwel elk voertuig met 6, 12 of 24 volt.", "startmotor", ("Bekijk revisie", "revisie")) + f"""
+{split("startmotor-motor", "Wat gebeurt er als u de sleutel omdraait?", dl(S_ST))}
 {rows("Klachten die bij de startmotor horen", [("Een harde tik en dan niets", "Startrelais of koolborstels", "Relais en spanning op de startmotor"), ("Startmotor draait hoorbaar vrij rond", "Vrijloop van het rondsel", "Rondsel en vrijloop"), ("Knarsend geluid bij het starten", "Versleten rondsel of tandkrans", "Tanden van rondsel en vliegwiel"), ("Start alleen als de motor koud is", "Slijtage of hitte in de startmotor", "Stroomopname, koud en warm")])}
-{split(img("motor", "(max-width:760px) 100vw, 45vw", cls="photo"), "Ook voor motorfiets, boot en machine", f"<p>Een startmotor van een motorfiets is klein en die van een schip fors, maar de techniek is hetzelfde. We leveren en reviseren ze allebei.</p><p>Twee aansluitingen vindt u altijd terug: een dunne draad van het startcontact en een dikke kabel direct vanaf de accu.</p><p><a class=link href='{url('boten')}'>Meer over boten en scheepvaart</a></p>", True)}
+{split("motorfiets", "Ook voor motorfiets, boot en machine", f"<p>Een startmotor van een motorfiets is klein en die van een schip fors, maar de techniek is hetzelfde. We leveren en reviseren ze allebei.</p><p>Twee aansluitingen vindt u altijd terug: een dunne draad van het startcontact en een dikke kabel direct vanaf de accu.</p><p><a class=link href='{url('boten')}'>Meer over boten en scheepvaart</a></p>", True)}
 {faqsec(F_ST)}"""
 
 F_REV = [
@@ -231,10 +197,10 @@ F_REV = [
     ("Kan ik mijn losse dynamo of startmotor langsbrengen?", f"Ja, op {STREET} in {CITY}. Bel even van tevoren, dan weet u zeker dat er iemand voor u klaarstaat."),
     ("Is reviseren altijd mogelijk?", "Nee. Als een wikkeling is doorgebrand of het huis is gescheurd, is vervangen soms beter. Dat vertellen we u eerlijk."),
 ]
-REV = phead("revisie", "REVISIE", "Revisie van dynamo's en startmotoren", "Vanaf de oprichting ons vak. Vaak zijn alleen de slijtdelen op en gaat de rest nog jaren mee.", stage("alt24", "breath", True), ("Storing zoeken", "storing-zoeken")) + f"""
-<section class="sec"><div class="hd rv"><h2>Van versleten naar als nieuw</h2></div><ol class="flow">{"".join(f"<li class=rv><h3>{a}</h3><p>{b}</p></li>" for a, b in [("Testen", "We meten wat het apparaat nog doet en waar het misgaat."), ("Demonteren", "Alles gaat uit elkaar en wordt schoongemaakt en beoordeeld."), ("Vernieuwen", "Lagers, koolborstels, regelaar, gelijkrichter of relais worden vervangen waar nodig."), ("Opnieuw testen", "Pas als hij weer goed laadt of start, gaat hij terug naar u.")])}</ol></section>
-{scrub("alt12", "Dit zijn de delen die slijten", "Scroll door de dynamo en zie wat we nakijken.", [("Poelie en lagers", "Piept of ratelt de dynamo, dan zijn het vaak de lagers of de vrijloop van de poelie."), ("Rotor", "We controleren de wikkeling en de sleepringen waar de koolborstels over lopen."), ("Stator", "Een verkleurde wikkeling wijst op oververhitting. We meten of alle fasen nog werken."), ("Gelijkrichter", "Een kapotte diode geeft te weinig laadstroom en soms een accu die leegloopt."), ("Regelaar en koolborstels", "De koolborstels zijn het meest voorkomende slijtdeel van de dynamo.")])}
-{split(img("heftruck", "(max-width:760px) 100vw, 45vw", cls="photo"), "Handig als een nieuw deel lastig te krijgen is", "<p>Voor oudere voertuigen, machines en schepen is een nieuwe dynamo of startmotor soms duur of niet meer te koop. Dan is revisie vaak de beste route.</p><p>We denken met u mee en proberen altijd een goedkope oplossing te vinden.</p>")}
+REV = phead("revisie", "Revisie van dynamo's en startmotoren", "Vanaf de oprichting ons vak. Vaak zijn alleen de slijtdelen op en gaat de rest nog jaren mee.", "dynamo-achter", ("Storing zoeken", "storing-zoeken")) + f"""
+{cards("Van versleten naar als nieuw", [("Testen", "We meten wat het apparaat nog doet en waar het misgaat."), ("Demonteren", "Alles gaat uit elkaar en wordt schoongemaakt en beoordeeld."), ("Vernieuwen", "Lagers, koolborstels, regelaar, gelijkrichter of relais worden vervangen waar nodig."), ("Opnieuw testen", "Pas als hij weer goed laadt of start, gaat hij terug naar u.")], cls="grey")}
+{split("regelaar", "Dit zijn de delen die slijten", dl([("Poelie en lagers", "Piept of ratelt de dynamo, dan zijn het vaak de lagers of de vrijloop van de poelie."), ("Rotor", "We controleren de wikkeling en de sleepringen waar de koolborstels over lopen."), ("Stator", "Een verkleurde wikkeling wijst op oververhitting. We meten of alle fasen nog werken."), ("Gelijkrichter", "Een kapotte diode geeft te weinig laadstroom en soms een accu die leegloopt."), ("Regelaar en koolborstels", "De koolborstels zijn het meest voorkomende slijtdeel van de dynamo.")]), True)}
+{split("gereedschap", "Handig als een nieuw deel lastig te krijgen is", "<p>Voor oudere voertuigen, machines en schepen is een nieuwe dynamo of startmotor soms duur of niet meer te koop. Dan is revisie vaak de beste route.</p><p>We denken met u mee en proberen altijd een goedkope oplossing te vinden.</p>")}
 {faqsec(F_REV)}"""
 
 F_STO = [
@@ -242,10 +208,10 @@ F_STO = [
     ("Waarom is mijn accu na een paar dagen leeg?", "Dan verbruikt iets stroom terwijl de auto uit staat, laadt de dynamo te weinig bij of is de accu op. Door de ruststroom te meten vinden we de oorzaak."),
     ("Werkt u ook aan 6 volt systemen?", "Ja. We zoeken storingen in systemen van 6, 12 en 24 volt. 6 volt komt vooral voor bij oudere auto's en motoren."),
 ]
-STO = phead("storing-zoeken", "6 12 24", "Laadt of start hij niet? Wij vinden de storing", "Wij sporen elektrische problemen op in laad- en startsystemen van 6, 12 en 24 volt, bij alle soorten voertuigen.", stage("battery", "breath", True), ("Contact en route", "contact")) + f"""
+STO = phead("storing-zoeken", "Laadt of start hij niet? Wij vinden de storing", "Wij sporen elektrische problemen op in laad- en startsystemen van 6, 12 en 24 volt, bij alle soorten voertuigen.", "dashboard", ("Contact en route", "contact")) + f"""
 {rows("Herkent u een van deze klachten?", SIGNS + [("Alles valt uit tijdens het rijden", "Dynamo laadt niet meer", "Dynamo, riem en bekabeling"), ("De motor draait traag rond bij het starten", "Zwakke accu of slechte massa", "Accu, polen en massakabel")])}
 {cards("Zo pakken we het aan", [("Eerst luisteren", "Wat hoort, ziet of ruikt u, en wanneer gebeurt het? Dat scheelt vaak de helft van het zoeken."), ("Dan meten", "We meten accu, dynamo, startmotor en kabels als een systeem."), ("Pas daarna vervangen", "Zo betaalt u niet voor een onderdeel dat nog goed was.")])}
-{split(stage("alt12", "breath"), "Vaak is het niet wat u denkt", f"<p>Een nieuwe accu lost niets op als de dynamo niet laadt. En een nieuwe dynamo helpt niet als de massakabel slecht is.</p><p>Bel ons met uw klacht. We denken mee, ook als u nog niet weet wat er kapot is.</p><p><a class=link href='{url('accus')}'>Meer over accu's</a></p>")}
+{split("bedrading", "Vaak is het niet wat u denkt", f"<p>Een nieuwe accu lost niets op als de dynamo niet laadt. En een nieuwe dynamo helpt niet als de massakabel slecht is.</p><p>Bel ons met uw klacht. We denken mee, ook als u nog niet weet wat er kapot is.</p><p><a class=link href='{url('accus')}'>Meer over accu's</a></p>")}
 {faqsec(F_STO)}"""
 
 F_ACC = [
@@ -253,9 +219,9 @@ F_ACC = [
     ("Mag er een gewone accu in een auto met start-stop?", "Nee, die heeft een AGM- of EFB-accu nodig. Een gewone startaccu kan het vele starten niet aan."),
     ("Moet een nieuwe accu worden aangemeld?", "Bij een deel van de moderne auto's wel. Het laadsysteem past zich dan aan de nieuwe accu aan. Vraag het ons als u twijfelt."),
 ]
-ACC = phead("accus", "ACCU", "Een nieuwe accu die bij uw voertuig past", "Accu's voor auto, vrachtwagen, bus, motor en boot. Met advies van iemand die ook het laadsysteem kent.", stage("battery", "breath", True), ("Storing zoeken", "storing-zoeken")) + f"""
+ACC = phead("accus", "Een nieuwe accu die bij uw voertuig past", "Accu's voor auto, vrachtwagen, bus, motor en boot. Met advies van iemand die ook het laadsysteem kent.", "accu-wissel", ("Storing zoeken", "storing-zoeken")) + f"""
 {cards("Welke accu heeft u nodig?", [("Startaccu", "De bekende accu voor auto's zonder start-stop. Levert kort een hoge stroom."), ("EFB", "Verstevigde accu voor auto's met eenvoudige start-stop."), ("AGM", "Voor auto's met start-stop en veel elektronica. Kan vaker laden en ontladen."), ("24 volt", "Twee accu's van 12 volt in serie, zoals in vrachtwagens, bussen en schepen.")])}
-{split(stage("alt12", "breath"), "Accu leeg? Kijk ook naar de dynamo", f"<p>Een accu die steeds leeg is, is niet altijd een slechte accu. Laadt de dynamo te weinig, dan is de nieuwe binnen een paar weken ook leeg.</p><p>Omdat laden en starten ons vak is, kijken we naar het hele systeem.</p><p><a class=link href='{url('dynamos')}'>Meer over dynamo's</a></p>", True)}
+{split("accu-auto", "Accu leeg? Kijk ook naar de dynamo", f"<p>Een accu die steeds leeg is, is niet altijd een slechte accu. Laadt de dynamo te weinig, dan is de nieuwe binnen een paar weken ook leeg.</p><p>Omdat laden en starten ons vak is, kijken we naar het hele systeem.</p><p><a class=link href='{url('dynamos')}'>Meer over dynamo's</a></p>", True)}
 {faqsec(F_ACC)}"""
 
 F_AIR = [
@@ -263,10 +229,10 @@ F_AIR = [
     ("Zit een aircocontrole bij een gewone onderhoudsbeurt?", "Vaak niet. Vraag het na, of laat de airco apart bij ons controleren."),
     ("Waarom koelt mijn airco minder goed?", "Meestal is er te weinig koudemiddel. Het kan ook aan de compressor, de condensor of een lek liggen."),
 ]
-AIR = phead("auto-airco", "AIRCO", "Auto-airco: onderhoud, reparatie en onderdelen", "Een airco is niet onderhoudsvrij. Op tijd nakijken scheelt brandstof en hoge reparatiekosten.", stage("compressor", "breath", True), ("Contact en route", "contact")) + f"""
+AIR = phead("auto-airco", "Auto-airco: onderhoud, reparatie en onderdelen", "Een airco is niet onderhoudsvrij. Op tijd nakijken scheelt brandstof en hoge reparatiekosten.", "airco", ("Contact en route", "contact")) + f"""
 {cards("De vijf onderdelen van uw airco", [("Compressor", "Pompt het koudemiddel rond en wordt aangedreven door de riem van de motor."), ("Condensor", "Zit voor in de auto en geeft de warmte af aan de buitenlucht."), ("Vloeistofreservoir", "Vangt vocht en vuil op, zodat de rest van het systeem heel blijft."), ("Expansieventiel", "Laat de druk zakken, waardoor het koudemiddel sterk afkoelt."), ("Verdamper", "Koelt en droogt de lucht die u in de auto voelt.")], "We verkopen ook losse onderdelen, zoals condensors, compressors, expansieventielen en verdampers.")}
 {rows("Merkt u een van deze dingen?", [("De lucht wordt niet meer koud", "Te weinig koudemiddel", "Druk en lekkage"), ("Beslagen ruiten die niet opklaren", "Airco droogt de lucht niet", "Werking van het hele systeem"), ("Geluid zodra de airco aangaat", "Compressor of koppeling", "Compressor en riem")])}
-{split(img("auto", "(max-width:760px) 100vw, 45vw", cls="photo"), "Voor een aantrekkelijke prijs", "<p>U kunt met de airco naar de dealer, maar dat is vaak duur. Bij ons bent u voor een aantrekkelijke prijs goed geholpen.</p><p>Bel voor een afspraak, dan bespreken we meteen wat er nodig is.</p>", True)}
+{split("monteur", "Voor een aantrekkelijke prijs", "<p>U kunt met de airco naar de dealer, maar dat is vaak duur. Bij ons bent u voor een aantrekkelijke prijs goed geholpen.</p><p>Bel voor een afspraak, dan bespreken we meteen wat er nodig is.</p>", True)}
 {faqsec(F_AIR)}"""
 
 F_VR = [
@@ -274,10 +240,10 @@ F_VR = [
     ("Waarom hebben vrachtwagens 24 volt?", "Een zware dieselmotor vraagt veel vermogen bij het starten. Met 24 volt is daar de helft van de stroom voor nodig, dus kunnen kabels dunner blijven."),
     ("Kan een dynamo van een vrachtwagen gereviseerd worden?", f'Vaak wel. Juist bij zware typen is <a href="{url("revisie")}">revisie</a> de moeite waard.'),
 ]
-VR = phead("vrachtwagens-en-bussen", "24 VOLT", "24 volt dynamo's voor vrachtwagen en bus", "Dynamo's en startmotoren uit voorraad, want stilstand kost geld. Met korte lijnen, voor een voertuig of een hele vloot.", stage("alt24", "breath", True), ("Contact en route", "contact")) + f"""
-{split(img("vrachtwagen", "(max-width:760px) 100vw, 45vw", cls="photo"), "Gemaakt om lang door te draaien", "<p>Een dynamo in een vrachtwagen maakt veel meer uren dan die in een auto. Koeling, laadklep, verlichting en standkachel vragen allemaal stroom.</p><p>Lagers en koolborstels zijn de eerste delen die daarvan slijten. Wie ze op tijd laat vervangen, voorkomt pech onderweg.</p>")}
+VR = phead("vrachtwagens-en-bussen", "24 volt dynamo's voor vrachtwagen en bus", "Dynamo's en startmotoren uit voorraad, want stilstand kost geld. Met korte lijnen, voor een voertuig of een hele vloot.", "vrachtwagen", ("Contact en route", "contact")) + f"""
+{split("vrachtwagen-laden", "Gemaakt om lang door te draaien", "<p>Een dynamo in een vrachtwagen maakt veel meer uren dan die in een auto. Koeling, laadklep, verlichting en standkachel vragen allemaal stroom.</p><p>Lagers en koolborstels zijn de eerste delen die daarvan slijten. Wie ze op tijd laat vervangen, voorkomt pech onderweg.</p>")}
 {rows("Waar chauffeurs op moeten letten", [("Laadstroomlampje gaat aan", "Regelaar, koolborstels of riem", "Laadspanning rond 28 volt"), ("Een accu wordt warmer dan de andere", "Ongelijke accu's", "Beide accu's apart"), ("Startmotor draait traag bij kou", "Accu's of kabels", "Spanningsval tijdens het starten")])}
-{split(img("bus", "(max-width:760px) 100vw, 45vw", cls="photo"), "Bussen vragen nog meer", "<p>Airco, deuren, schermen en verlichting draaien de hele dag. In bussen zitten daarom zware of zelfs meerdere dynamo's.</p><p>Geef het typenummer door, dan zoeken we de juiste erbij.</p>", True)}
+{split("touringcar", "Bussen vragen nog meer", "<p>Airco, deuren, schermen en verlichting draaien de hele dag. In bussen zitten daarom zware of zelfs meerdere dynamo's.</p><p>Geef het typenummer door, dan zoeken we de juiste erbij.</p>", True)}
 {faqsec(F_VR)}"""
 
 F_BO = [
@@ -285,16 +251,15 @@ F_BO = [
     ("Mijn boot heeft de hele winter stilgelegen en start niet. Wat nu?", "Vaak is de accu leeg of zijn aansluitingen gecorrodeerd. Ook de startmotor kan door vocht vastzitten. Wij kunnen hem nakijken en reviseren."),
     ("Kan ik alleen de dynamo of startmotor langsbrengen?", f"Ja. Bel even van tevoren en breng hem naar {STREET} in {CITY}."),
 ]
-BO = phead("boten", "BOOT", "Dynamo's en startmotoren voor boot en schip", "Voor pleziervaart en beroepsvaart, 12 en 24 volt. Leveren, repareren en reviseren.", img("jacht", "(max-width:760px) 100vw, 40vw", True, cls="photo tall")) + f"""
+BO = phead("boten", "Dynamo's en startmotoren voor boot en schip", "Voor pleziervaart en beroepsvaart, 12 en 24 volt. Leveren, repareren en reviseren.", "jachthaven") + f"""
 {cards("Waarom het op het water sneller misgaat", [("Vocht en zout", "Aansluitingen en lagers roesten eerder dan in een auto."), ("Lang stilliggen", "Koolborstels en rondsels gaan vastzitten als er maanden niet gevaren wordt."), ("Meer verbruikers", "Koelkast, navigatie en verlichting vragen stroom, ook als u voor anker ligt.")])}
-<section class="wideph">{img("binnenvaart", "100vw")}<div><h2>Van sloep tot binnenvaart&shy;schip</h2><p>Bij schepen gaan motoren tientallen jaren mee. Is een nieuwe dynamo of startmotor niet meer te krijgen, dan is revisie vaak de oplossing.</p>{btn("Bekijk revisie", url("revisie"), "white")}</div></section>
-{split(stage("starter", "breath"), "Voor het seizoen laten nakijken", "<p>Laat de startmotor en dynamo in de winter controleren, dan ligt u in het voorjaar niet stil. Losse delen kunt u bij ons langsbrengen.</p>")}
+{split("jachthaven-palen", "Van sloep tot binnenvaartschip", f"<p>Bij schepen gaan motoren tientallen jaren mee. Is een nieuwe dynamo of startmotor niet meer te krijgen, dan is revisie vaak de oplossing.</p><p><a class=link href='{url('revisie')}'>Meer over revisie</a></p>")}
+{split("scheepsmotor", "Voor het seizoen laten nakijken", flip=True, body="<p>Laat de startmotor en dynamo in de winter controleren, dan ligt u in het voorjaar niet stil. Losse delen kunt u bij ons langsbrengen.</p>")}
 {faqsec(F_BO)}"""
 
-OVER = phead("over-ons", "BEEKLAAN", "De specialist aan de Beeklaan", "Persoonlijk contact, veel vakkennis en service die verder gaat dan verkopen en repareren.", stage("starter", "breath", True), ("Contact en route", "contact")) + f"""
-<section class="sec say"><p class="rv">Wij weten precies wat u als klant van ons verwacht. <b>En daar handelen wij ook naar.</b></p></section>
+OVER = phead("over-ons", "De specialist aan de Beeklaan", "Wij weten precies wat u als klant van ons verwacht. En daar handelen wij ook naar.", "beeklaan", ("Contact en route", "contact")) + f"""
 {cards("Waar u op kunt rekenen", [("Persoonlijk", "U spreekt iemand die het vak kent en met u meedenkt."), ("Voorraad", "Een uitgebreide voorraad. Is het er niet, dan proberen we het de volgende dag te hebben."), ("Voordelig", "Aantrekkelijke prijzen, en altijd eerst zoeken naar een goedkope oplossing."), ("Breed", "Van motorfiets tot schip, en van 6 tot 24 volt.")])}
-{rail()}
+{tiles("Voor elk voertuig", VEH)}
 {cards("Voor wie we werken", [("Garagehouders", "Onderdelen en revisie voor de auto's van uw klanten."), ("Schadeherstelbedrijven", "Snel de juiste dynamo, startmotor of airco-onderdelen."), ("Fleetowners en overheid", "Een vast adres voor het hele wagenpark."), ("Particulieren", "Gewoon bellen of langskomen met uw vraag.")])}"""
 
 # ---------------------------------------------------------------- contact
@@ -306,14 +271,14 @@ F_CON = [
 ]
 inp = lambda i, l, more="", err=False: f'<div class="f"><label for="{i}">{l}</label><input id="{i}" name="{i}" {more}{f" aria-describedby=e-{i}" if err else ""}>{f"<p class=err id=e-{i}></p>" if err else ""}</div>'
 CONTACT = f"""<section class="chead"><div class="ctop">{crumb("contact")}<h1>Contact met Rietveld in Den Haag</h1><p class="lede">Bellen gaat het snelst. Houd uw kenteken bij de hand.</p>
-<a class="bigtel" href="{tel(TEL)}" aria-label="Bel {TEL}">{TEL}</a></div>
+<div class="btns" style="margin-top:24px">{CALL()}{btn("Plan uw route", ROUTE, "line")}</div></div>
 <ul class="cinfo"><li>{icon("map-pin")}<h2>Adres</h2><address>{STREET}<br>{ZIP} {CITY}</address><a class="link" href="{ROUTE}" target="_blank" rel="noopener">Plan uw route</a></li>
 <li>{icon("phone")}<h2>Telefoon</h2><p><a href="{tel(TEL)}">{TEL}</a><br><a href="{tel(TEL2)}">{TEL2}</a></p><a class="link" href="{tel(TEL)}">Bel direct</a></li>
 <li>{icon("envelope-simple")}<h2>E-mail</h2><p><a href="mailto:{MAIL}">{MAIL}</a></p><a class="link" href="#formulier">Naar het formulier</a></li>
 <li>{icon("buildings")}<h2>Bedrijfsgegevens</h2><p>KvK {KVK}<br>Btw {BTW}</p></li></ul></section>
 <section class="map" aria-label="Plattegrond"><img src="{P}img/kaart.svg" width="1600" height="1000" alt="Plattegrond met {STREET} in {CITY}, vlak bij de Laan van Meerdervoort" loading="lazy"><span class="mpin" aria-hidden="true">{icon("map-pin")}</span>
 <div class="mcard"><h2>Zo komt u bij ons</h2><p>We zitten op {STREET}, op ongeveer honderd meter van de kruising met de Laan van Meerdervoort.</p>{btn("Open in Google Maps", ROUTE, "", "arrow-up-right")}</div><a class="osm" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">&copy; OpenStreetMap-bijdragers</a></section>
-<section class="sec cform" id="formulier"><div class="stxt"><h2>Vraag een onderdeel aan</h2><p>Hoe meer we weten, hoe sneller we het juiste onderdeel vinden. Alleen de velden met een ster zijn verplicht.</p>{stage("alt12", "breath")}</div>
+<section class="sec cform" id="formulier"><div class="stxt"><h2>Vraag een onderdeel aan</h2><p>Hoe meer we weten, hoe sneller we het juiste onderdeel vinden. Alleen de velden met een ster zijn verplicht.</p></div>
 <form data-form data-mail="{MAIL}" novalidate>
 <div class="two">{inp("naam", "Naam *", 'required autocomplete="name"', True)}{inp("telefoon", "Telefoon *", 'type="tel" required autocomplete="tel"', True)}</div>
 <div class="two">{inp("email", "E-mail", 'type="email" autocomplete="email"', True)}<div class="f"><label for="onderwerp">Waar gaat het om?</label><select id="onderwerp" name="onderwerp">{"".join(f"<option>{s}</option>" for s in SUBJ)}</select></div></div>
@@ -329,16 +294,20 @@ PRIV = f"""<section class="sec legal"><h1>Privacy&shy;verklaring</h1><p>Laatst b
 <h2>Welke gegevens we verwerken</h2><p>Het formulier op deze website slaat niets op. Het zet uw gegevens klaar in uw eigen e-mailprogramma. Verstuurt u de e-mail, dan ontvangen wij uw naam, telefoonnummer, eventueel uw e-mailadres en kenteken, en uw bericht.</p>
 <h2>Waarom</h2><p>We gebruiken deze gegevens om uw vraag te beantwoorden en het juiste onderdeel te zoeken. De grondslag is het uitvoeren van stappen op uw verzoek voor een mogelijke overeenkomst.</p>
 <h2>Bewaren en delen</h2><p>We bewaren uw gegevens niet langer dan nodig is, tenzij de wet een langere termijn voorschrijft. We verkopen uw gegevens niet.</p>
-<h2>Cookies</h2><p>Deze website plaatst geen cookies en gebruikt geen volgsoftware. Lettertype, beelden, 3D-modellen en plattegrond staan op de website zelf. De routeknop opent Google Maps; daar geldt het privacybeleid van Google.</p>
+<h2>Cookies</h2><p>Deze website plaatst geen cookies en gebruikt geen volgsoftware. Lettertype, beelden, 3D-model en plattegrond staan op de website zelf. De routeknop opent Google Maps; daar geldt het privacybeleid van Google.</p>
 <h2>Hosting</h2><p>De hostingpartij kan technische gegevens zoals uw IP-adres vastleggen om de website veilig en bereikbaar te houden.</p>
 <h2>Uw rechten</h2><p>U kunt vragen om inzage, correctie of verwijdering van uw gegevens. Neem daarvoor <a href="{url("contact")}">contact</a> met ons op. U kunt ook een klacht indienen bij de Autoriteit Persoonsgegevens.</p></section>"""
+LIC = {"CC0": "zero/1.0", "CC BY 2.0": "by/2.0", "CC BY-SA 2.0": "by-sa/2.0", "CC BY-SA 3.0": "by-sa/3.0", "CC BY-SA 4.0": "by-sa/4.0"}
+lic = lambda l: f'<a href="https://creativecommons.org/{"publicdomain" if l == "CC0" else "licenses"}/{LIC[l]}/" target="_blank" rel="noopener">{l}</a>' if l in LIC else {"Public domain": "Publiek domein"}[l]
+FOTO = f"""<section class="sec legal"><h1>Fotoverantwoording</h1><p>De foto's op deze website zijn algemene vakfoto's van Wikimedia Commons. Ze zijn verkleind en soms bijgesneden of van een andere achtergrond voorzien. De bewerkingen vallen onder dezelfde licentie als het origineel.</p>
+<ul class="cred">{"".join(f'<li>{img(f["name"], "110px")}<div><a href="{esc(f["page"])}" target="_blank" rel="noopener">{esc(f["title"][:90])}</a><br>{esc(f["by"])}, {lic(f["lic"])}</div></li>' for f in FOTOS)}</ul></section>"""
 E404 = f"""<section class="sec legal solo"><h1>Deze pagina start niet</h1><p>De pagina bestaat niet of is verplaatst. Bel {TEL} of ga terug naar de homepage.</p>{btn("Naar de homepage", P)}</section>"""
 
 # slug: (title <= 60, description <= 158, body, faq, service name, indexable)
 PAGES = {
     "": ("Dynamo's en startmotoren in Den Haag | Rietveld", "Rietveld verkoopt, repareert en reviseert dynamo's en startmotoren voor auto, vrachtwagen, motor en boot. Beeklaan 374, Den Haag. Bel 070 345 12 75.", HOME, F_HOME, None, True),
     "dynamos": ("Dynamo kopen of repareren in Den Haag | Rietveld", "Dynamo kapot? Rietveld in Den Haag levert, repareert en reviseert dynamo's voor auto's, vrachtwagens, motoren en boten. Uitgebreide voorraad.", DYN, F_DYN, "Verkoop en reparatie van dynamo's", True),
-    "nieuwe-dynamos": ("Nieuwe dynamo's: hairpin en 48 volt uitgelegd | Rietveld", "Wat is er anders aan nieuwe dynamo's? Hairpin-wikkeling, vrijlooppoelie, slim laden en de 48 volt startgenerator, uitgelegd met 3D-modellen.", NEW, F_NEW, None, True),
+    "nieuwe-dynamos": ("Nieuwe dynamo's: hairpin en 48 volt uitgelegd | Rietveld", "Wat is er anders aan nieuwe dynamo's? Hairpin-wikkeling, vrijlooppoelie, slim laden en de 48 volt startgenerator, duidelijk uitgelegd.", NEW, F_NEW, None, True),
     "startmotoren": ("Startmotor kopen of repareren in Den Haag | Rietveld", "Startmotor tikt of draait niet? Rietveld in Den Haag levert, repareert en reviseert startmotoren voor 6, 12 en 24 volt. Bel met uw kenteken.", START, F_ST, "Verkoop en reparatie van startmotoren", True),
     "revisie": ("Dynamo of startmotor reviseren in Den Haag | Rietveld", "Laat uw dynamo of startmotor reviseren door de specialist. Lagers, koolborstels, regelaar en gelijkrichter vernieuwd en getest in Den Haag.", REV, F_REV, "Revisie van dynamo's en startmotoren", True),
     "storing-zoeken": ("Auto start of laadt niet? Storing zoeken | Rietveld", "Acculampje aan, een tik bij het starten of een lege accu? Rietveld in Den Haag vindt storingen in laad- en startsystemen van 6, 12 en 24 volt.", STO, F_STO, "Storing zoeken in laad- en startsystemen", True),
@@ -349,6 +318,7 @@ PAGES = {
     "over-ons": ("Over Rietveld, dynamospecialist aan de Beeklaan", "Rietveld Dynamo's & Startmotoren in Den Haag staat bekend om de persoonlijke benadering, de voorraad en service voor garages en particulieren.", OVER, None, None, True),
     "contact": ("Contact, adres en route | Rietveld Den Haag", "Rietveld Dynamo's & Startmotoren, Beeklaan 374, 2562 BG Den Haag. Telefoon 070 345 12 75. Bekijk de plattegrond of vraag een onderdeel aan.", CONTACT, F_CON, None, True),
     "privacy": ("Privacyverklaring | Rietveld", "Lees hoe Rietveld Dynamo's & Startmotoren omgaat met uw gegevens.", PRIV, None, None, True),
+    "fotos": ("Fotoverantwoording | Rietveld", "Makers en licenties van de foto's op de website van Rietveld Dynamo's & Startmotoren.", FOTO, None, None, False),
     "404": ("Pagina niet gevonden | Rietveld", "Deze pagina bestaat niet.", E404, None, None, False),
 }
 # old FrontPage URLs -> new pages, so existing Google positions carry over
@@ -379,13 +349,13 @@ def ld(slug, title, desc, faqs, service):
     return json.dumps({"@context": "https://schema.org", "@graph": g}, ensure_ascii=False).replace("</", "<\\/")
 
 
-LOGO = f'<a class="logo" href="{P}" aria-label="Rietveld, naar home"><b>RIETVELD</b><span>Dynamo\'s &amp; startmotoren</span></a>'
+LOGO = f'<a class="logo" href="{P}" aria-label="Rietveld, naar home"><b>Rietveld</b><span>Dynamo\'s &amp; startmotoren</span></a>'
 
 
 def page(slug, css, ver):
     title, desc, body, faqs, service, index = PAGES[slug]
     a = lambda s, t: f'<a href="{url(s)}"{" aria-current=page" if s == slug else ""}>{t}</a>'
-    links, more = "".join(a(*x) for x in NAV), "".join(a(*x) for x in MORE)
+    links, sub, more = ("".join(a(*x) for x in g) for g in (NAV, SUB, MORE))
     robots = "index, follow, max-image-preview:large" if LIVE and index else "noindex, follow"
     canon = f'<link rel="canonical" href="{absu(slug)}">' if slug != "404" else ""
     has3d = "data-3d" in body
@@ -394,24 +364,23 @@ def page(slug, css, ver):
     # fetch the 3D files side by side instead of one after the other
     mods = [f"stage.js?v={ver}", re.search(r"models\.js\?v=\w+", (ROOT / "js" / "stage.js").read_text(encoding="utf-8"))[0]] + ["vendor/" + f for f in ("three.module.min.js", "RGBELoader.js", "RoundedBoxGeometry.js", "BufferGeometryUtils.js")]
     preload = "".join(f'<link rel="modulepreload" href="{P}js/{m}" fetchpriority="low">' for m in mods) + f'<link rel="preload" href="{P}js/studio.hdr" as="fetch" crossorigin fetchpriority="low">'
-    closing = "" if slug in ("contact", "privacy", "404") else f'<div class="fcta"><h2>Bel, mail of kom langs op de Beeklaan</h2><div class="btns">{CALL("white")}{btn("Route en adres", url("contact"), "glass")}</div></div>'
+    closing = "" if slug in ("contact", "privacy", "fotos", "404") else f'<div class="fcta"><h2>Bel, mail of kom langs op de Beeklaan</h2><div class="btns">{CALL()}{btn("Contact en route", url("contact"), "line")}</div></div>'
     return f"""<!doctype html>
 <html lang="nl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="only light">
 <title>{esc(title)}</title><meta name="description" content="{esc(desc)}"><meta name="robots" content="{robots}">{canon}
 <meta property="og:type" content="website"><meta property="og:locale" content="nl_NL"><meta property="og:site_name" content="{esc(NAME)}"><meta property="og:title" content="{esc(title)}"><meta property="og:description" content="{esc(desc)}"><meta property="og:url" content="{absu(slug)}"><meta property="og:image" content="{BASE}img/og.jpg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta name="twitter:card" content="summary_large_image">
-<link rel="icon" href="{P}img/icon-32.png" sizes="32x32"><link rel="icon" href="{P}img/icon-192.png" sizes="192x192"><link rel="apple-touch-icon" href="{P}img/icon-180.png"><meta name="theme-color" content="#e9ecef">
+<link rel="icon" href="{P}img/icon-32.png" sizes="32x32"><link rel="icon" href="{P}img/icon-192.png" sizes="192x192"><link rel="apple-touch-icon" href="{P}img/icon-180.png"><meta name="theme-color" content="#ffffff">
 <link rel="preload" href="{P}fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
 <script>document.documentElement.classList.add('js')</script><style>{css}</style>{f'<script type="importmap">{imap}</script>{preload}' if has3d else ""}
 <script type="application/ld+json">{ld(slug, title, desc, faqs, service)}</script></head>
 <body class="p-{slug or "home"}"><a class="skip" href="#inhoud">Naar de inhoud</a>
-<header class="nav">{LOGO}<nav aria-label="Hoofdmenu">{links}{a("contact", "Contact")}</nav><a class="btn navcta" href="{tel(TEL)}">{icon("phone")}<span>{TEL}</span></a>
-<details class="menu"><summary aria-label="Menu">{icon("list")}{icon("x")}</summary><nav aria-label="Mobiel menu">{links}{more}</nav></details></header>
+<header class="nav">{LOGO}<nav aria-label="Hoofdmenu">{links}<details class="sub"><summary>Meer diensten{icon("caret-down")}</summary><div>{sub}</div></details>{more}</nav><a class="btn navcta" href="{tel(TEL)}">{icon("phone")}<span>{TEL}</span></a>
+<details class="menu"><summary aria-label="Menu">{icon("list")}{icon("x")}</summary><nav aria-label="Mobiel menu">{links}{sub}{more}</nav></details></header>
 <main id="inhoud">{body}</main>
 <div class="foot" role="contentinfo">{closing}
 <div class="fcols"><div>{LOGO}<address>{STREET}<br>{ZIP} {CITY}</address><a href="{tel(TEL)}">{TEL}</a><a href="mailto:{MAIL}">{MAIL}</a></div>
-<nav aria-label="Producten en diensten"><p>Producten en diensten</p>{links}</nav><nav aria-label="Meer"><p>Meer</p>{more}</nav></div>
-<p class="giant" aria-hidden="true">RIETVELD</p>
-<div class="fbot"><span>&copy; {YEAR} {esc(NAME)}</span><span>KvK {KVK}</span><a href="{url("privacy")}">Privacyverklaring</a><a class="fb" href="https://funnelbricks.com" target="_blank" rel="noopener">Powered by <img src="{P}img/funnelbricks.svg" width="16" height="16" alt="">Funnelbricks</a></div></div>
+<nav aria-label="Producten en diensten"><p>Producten en diensten</p>{links}{sub}</nav><nav aria-label="Bedrijf"><p>Bedrijf</p>{more}<a href="{url("privacy")}">Privacyverklaring</a><a href="{url("fotos")}">Fotoverantwoording</a></nav></div>
+<div class="fbot"><span>&copy; {YEAR} {esc(NAME)}</span><span>KvK {KVK}</span><a class="fb" href="https://funnelbricks.com" target="_blank" rel="noopener">Powered by <img src="{P}img/funnelbricks.svg" width="16" height="16" alt="">Funnelbricks</a></div></div>
 <script src="{P}js/site.js?v={ver}" data-stage="{P}js/stage.js?v={ver}" defer></script></body></html>
 """
 
