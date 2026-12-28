@@ -1,0 +1,11 @@
+# for go-live on the current Apache hosting: old pages keep their Google positions
+ErrorDocument 404 /404.html
+Redirect 301 /index.htm /
+Redirect 301 /dynamo.htm /dynamos/
+Redirect 301 /startmotoren.htm /startmotoren/
+Redirect 301 /airco.htm /auto-airco/
+Redirect 301 /route_dynamo_startmotor.htm /contact/
+Redirect 301 /info_dynamo_startmotor.htm /contact/
+Redirect 301 /contact_dynamo_startmotor.htm /contact/
+Redirect 301 /sitemap.htm /
+Redirect 301 /bedankt.htm /contact/

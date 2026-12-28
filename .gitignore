@@ -1,0 +1,8 @@
+src/orig/
+src/sheet.png
+src/shots/
+__pycache__/
+src/shots-sheet.png
+src/shots-open.png
+src/t/
+src/shots-test.json

@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://funnelbricks.github.io/rietveld/sitemap.xml
